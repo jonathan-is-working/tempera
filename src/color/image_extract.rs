@@ -37,7 +37,21 @@ pub struct ImageMood {
 pub fn analyze_image(path: &Path) -> Result<ImageMood> {
     let img = image::open(path)
         .with_context(|| format!("failed to open image '{}'", path.display()))?;
+    let display_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.display().to_string());
+    analyze_dynamic_image(display_name, img)
+}
 
+/// Decode and analyze raw image bytes (used by the web studio drag-and-drop uploader).
+pub fn analyze_image_bytes(display_name: String, bytes: &[u8]) -> Result<ImageMood> {
+    let img = image::load_from_memory(bytes)
+        .with_context(|| format!("failed to decode image '{display_name}'"))?;
+    analyze_dynamic_image(display_name, img)
+}
+
+fn analyze_dynamic_image(display_name: String, img: image::DynamicImage) -> Result<ImageMood> {
     // Downscale to <= 220px on the longest edge for fast, responsive k-means clustering.
     let small = if img.width().max(img.height()) > 220 {
         img.resize(220, 220, FilterType::Triangle)
@@ -57,11 +71,6 @@ pub fn analyze_image(path: &Path) -> Result<ImageMood> {
         .into_iter()
         .map(|c| Rgb::new(c.red, c.green, c.blue))
         .collect();
-
-    let display_name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| path.display().to_string());
 
     Ok(build_mood_from_swatches(display_name, source_swatches))
 }

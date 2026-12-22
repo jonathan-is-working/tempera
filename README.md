@@ -27,21 +27,31 @@ A keyboard-first Neovim colorscheme design studio written in Rust, grounded in p
 ## Quick Start
 
 ```bash
+# Terminal TUI studio
 cargo run --release
+
+# Interactive local Web Studio (same Rust OKLCH/APCA engine + OKLCH Harmony Disc)
+cargo run --release -- web --open
 ```
 
 ### CLI Options
 
 ```bash
-# Start studio with a reproducible seed or harmony
+# Launch the browser studio on a custom port or with an initial seed/image
+tempera web --port 4173 --open
+tempera --seed 4f9a2c01 web
+tempera --image ~/Pictures/atmosphere.jpg web
+
+# Start TUI studio with a reproducible seed or harmony
 tempera --seed 4f9a2c01 --harmony analogous
 
 # Extract mood directly from an image
 tempera --image ~/Pictures/atmosphere.jpg
 
-# Live-sync changes into a running Neovim instance
+# Live-sync changes into a running Neovim instance (works in both TUI and Web Studio!)
 nvim --listen /tmp/nvim.sock
 tempera --nvim /tmp/nvim.sock
+tempera --nvim /tmp/nvim.sock web
 
 # Headless non-interactive export
 tempera export --seed 4f9a2c01 --name ember-slate --out ~/.config/nvim/colors/ember-slate.lua

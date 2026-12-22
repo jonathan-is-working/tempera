@@ -312,6 +312,124 @@ impl AppState {
         self.commit_palette(true);
     }
 
+    pub fn can_undo(&self) -> bool {
+        self.history_idx > 0
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.history_idx + 1 < self.history.len()
+    }
+
+    pub fn set_strategy(&mut self, strategy: HarmonyStrategy) {
+        self.cfg.strategy = strategy;
+        self.regenerate_current_seed();
+    }
+
+    pub fn set_seed(&mut self, seed: u64) {
+        self.seed = seed;
+        self.custom_name = false;
+        self.regenerate_current_seed();
+    }
+
+    pub fn set_custom_name(&mut self, raw: &str) {
+        self.name = sanitize_scheme_name(raw);
+        self.custom_name = true;
+    }
+
+    pub fn toggle_lock_role(&mut self, role: TokenRole) {
+        self.locks.toggle(role);
+    }
+
+    pub fn set_token_oklch_exact(&mut self, role: TokenRole, l: f64, c: f64, h: f64, push_history: bool) {
+        let l = l.clamp(0.05, 0.99);
+        let h = h.rem_euclid(360.0);
+        let max_c = Oklch::max_chroma(l, h);
+        let c = c.clamp(0.0, max_c.max(0.0));
+        self.palette.set_oklch(role, Oklch::new(l, c, h));
+        self.commit_palette(push_history);
+    }
+
+    pub fn set_token_hex_exact(&mut self, role: TokenRole, rgb: Rgb) {
+        self.palette.set_oklch(role, rgb.to_oklch());
+        self.commit_palette(true);
+    }
+
+    pub fn auto_fix_role_contrast(&mut self, role: TokenRole) {
+        if role == TokenRole::Bg {
+            return;
+        }
+        let bg = self.palette.rgb(TokenRole::Bg);
+        let cur = self.palette.oklch(role);
+        let target = role.target_apca_lc(self.cfg.contrast);
+        let is_dark = self.palette.polarity == Polarity::Dark;
+        let solved = solve_lightness_for_apca(cur, bg, target, is_dark);
+        self.palette.set_oklch(role, solved);
+        self.commit_palette(true);
+    }
+
+    pub fn set_dials_exact(&mut self, chroma: f64, contrast: f64, warmth: f64, push_history: bool) {
+        let chroma = chroma.clamp(0.05, 1.0);
+        let contrast = contrast.clamp(0.05, 1.0);
+        let warmth = warmth.clamp(-1.0, 1.0);
+        let dc = chroma - self.cfg.chroma;
+        let dw = warmth - self.cfg.warmth;
+        self.cfg.chroma = chroma;
+        self.cfg.contrast = contrast;
+        self.cfg.warmth = warmth;
+        self.palette = retune_palette(&self.palette, &self.cfg, &self.locks, dc, dw);
+        self.commit_palette(push_history);
+    }
+
+    pub fn apply_image_mood(&mut self, mood: ImageMood) {
+        self.cfg.polarity = mood.suggested_polarity;
+        self.cfg.chroma = mood.mood_chroma;
+        self.seed = random_seed();
+        self.custom_name = false;
+        let (pal, _) = synthesize_from_mood(&mood, self.seed, &self.cfg, Some(&self.palette), &self.locks);
+        self.image_mood = Some(mood);
+        self.palette = pal;
+        self.commit_palette(true);
+    }
+
+    pub fn generate_variation_cards(&self) -> Vec<VariationCard> {
+        let mut cards = Vec::with_capacity(4);
+        let strategies = [
+            self.cfg.strategy,
+            self.cfg.strategy.next(),
+            self.cfg.strategy.next().next(),
+            self.cfg.strategy.prev(),
+        ];
+        for (idx, strat) in strategies.into_iter().enumerate() {
+            let vseed = random_seed() ^ ((idx as u64 + 1) * 0x517C_C1B7);
+            let mut vcfg = self.cfg;
+            vcfg.strategy = strat;
+            let (pal, sc) = if let Some(ref mood) = self.image_mood {
+                synthesize_from_mood(mood, vseed, &vcfg, Some(&self.palette), &self.locks)
+            } else {
+                generate_palette(vseed, &vcfg, Some(&self.palette), &self.locks)
+            };
+            let vname = name_palette(&pal, vseed);
+            let vtheme = ResolvedTheme::compile(&pal);
+            cards.push(VariationCard {
+                seed: vseed,
+                name: vname,
+                strategy: strat,
+                palette: pal,
+                theme: vtheme,
+                score: sc,
+            });
+        }
+        cards
+    }
+
+    pub fn adopt_variation_card(&mut self, card: VariationCard) {
+        self.seed = card.seed;
+        self.cfg.strategy = card.strategy;
+        self.palette = card.palette;
+        self.custom_name = false;
+        self.commit_palette(true);
+    }
+
     pub fn next_harmony(&mut self) {
         self.cfg.strategy = self.cfg.strategy.next();
         self.regenerate_current_seed();

@@ -3,6 +3,7 @@ mod color;
 mod export;
 mod theme;
 mod ui;
+mod web;
 
 use std::io::{self, Stdout};
 use std::path::PathBuf;
@@ -63,6 +64,25 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Commands {
+    /// Launch the interactive local web studio in your browser
+    Web {
+        /// Port to listen on
+        #[arg(short, long, default_value_t = 4173)]
+        port: u16,
+
+        /// Host address to bind
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
+
+        /// Automatically open the studio URL in your default browser
+        #[arg(long)]
+        open: bool,
+
+        /// Read static assets live from ./web on disk (for frontend development)
+        #[arg(long)]
+        dev: bool,
+    },
+
     /// Generate and export a standalone Neovim Lua colorscheme non-interactively
     Export {
         /// Output file path (defaults to ~/.config/nvim/colors/<name>.lua, or '-' for stdout)
@@ -98,19 +118,6 @@ enum Commands {
 fn main() -> Result<()> {
     let cli = Cli::parse();
 
-    if let Some(Commands::Export {
-        out,
-        name,
-        seed,
-        image,
-        harmony,
-        light,
-        force,
-    }) = cli.command
-    {
-        return run_headless_export(out, name, seed, image, harmony, light, force);
-    }
-
     let seed = parse_optional_seed(cli.seed.as_deref())?;
     let strategy = parse_optional_harmony(cli.harmony.as_deref())?;
     let polarity = if cli.light {
@@ -120,6 +127,43 @@ fn main() -> Result<()> {
     } else {
         None
     };
+
+    match cli.command {
+        Some(Commands::Export {
+            out,
+            name,
+            seed: exp_seed,
+            image,
+            harmony,
+            light,
+            force,
+        }) => {
+            return run_headless_export(out, name, exp_seed, image, harmony, light, force);
+        }
+        Some(Commands::Web {
+            port,
+            host,
+            open,
+            dev,
+        }) => {
+            let app = AppState::new(seed, strategy, polarity, cli.image.as_deref(), cli.nvim)?;
+            let dev_dir = if dev {
+                Some(PathBuf::from("web"))
+            } else {
+                None
+            };
+            return web::run_web_server(
+                app,
+                web::WebServerConfig {
+                    host,
+                    port,
+                    dev_dir,
+                    open_browser: open,
+                },
+            );
+        }
+        None => {}
+    }
 
     let mut app = AppState::new(
         seed,
