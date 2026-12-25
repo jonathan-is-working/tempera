@@ -1,3 +1,5 @@
+<div align="center">
+
 # 🎨 tempera
 
 **Make a Neovim colorscheme you'll actually want to keep.**
@@ -9,6 +11,8 @@
 Generate a palette in your terminal or browser, adjust it on real code, and export one Lua file that needs no plugin.
 
 ![The web studio: palettes and color controls on the left, Rust code in a live Neovim on the right](assets/web-studio.png)
+
+</div>
 
 ## Features
 
