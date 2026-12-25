@@ -8,19 +8,19 @@
 [![Rust 1.90+](https://img.shields.io/badge/Rust-1.90%2B-b7410e)](#install)
 [![License: MIT or Apache-2.0](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)](#license)
 
-Generate a palette in your terminal or browser, adjust it on real code, and export one Lua file that needs no plugin.
+Roll a palette, tweak it on real code, and take it home as one Lua file.
+In your terminal or your browser.
 
-![The web studio: palettes and color controls on the left, Rust code in a live Neovim on the right](assets/web-studio.png)
+![The web studio rolling new themes, dark and light, on Rust code in a live Neovim](assets/demo.gif)
 
 </div>
 
 ## Features
 
-- Generate dark or light themes from six color harmonies, or from a picture.
-- Lock the colors you like, then roll again: the rest of the palette is rebuilt around them.
-- Keep text readable: new themes are solved for [APCA](https://github.com/Myndex/SAPC-APCA) contrast targets, and the studio shows the contrast of the color you are editing.
-- Export the editor UI, syntax, Tree-sitter, LSP, diagnostics, diffs, 16 terminal colors, and common plugins such as Telescope, which-key and render-markdown.
-- Get the same theme again from its seed, or script it with `tempera export`.
+- **Roll until it clicks.** Press `Space` for a whole new theme. Lock the colors you love, and the rest is rebuilt around them.
+- **Turn a picture into a theme.** Feed it a photo, a wallpaper or an album cover, and code inside its mood.
+- **See it before you live with it.** Every change shows up in a real Neovim, on real code, with errors and diffs. New themes aim for readable contrast from the start.
+- **Export once, use it everywhere.** One Lua file, no plugin to install. It covers Tree-sitter, LSP, diagnostics, your terminal colors, Telescope, which-key and more.
 
 ## Install
 
@@ -44,7 +44,7 @@ tempera 0.1.0
 
 `cargo uninstall tempera` removes it. Themes you exported stay in your Neovim `colors` folder.
 
-## Make your first theme
+## Your first theme, in one command
 
 ```sh
 tempera export --seed 4f9a2c01 --name ember-slate
@@ -58,7 +58,7 @@ This writes `~/.config/nvim/colors/ember-slate.lua` on Linux and prints the path
 
 An existing file is never replaced unless you add `--force`. To print the Lua instead of saving it, add `--out -`.
 
-## Design your own
+## Now make it yours
 
 ### In the browser
 
