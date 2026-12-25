@@ -2,6 +2,8 @@
 
 A keyboard-first Neovim colorscheme design studio written in Rust, grounded in perceptual color science (**OKLCH**, **Oklab**, and **APCA**).
 
+![A tempera theme in the Neovim preview](site/src/preview.png)
+
 `tempera` treats a palette and a complete Neovim colorscheme as distinct layers: you sculpt 10 semantic pigments—either procedurally or distilled from an image's atmosphere—while the studio itself wears the live theme and previews real syntax, Tree-sitter captures, LSP diagnostics, diffs, floating hover windows, and terminal ANSI colors. When you like what you see, export a standalone `.lua` colorscheme with zero runtime dependencies.
 
 ## Features
@@ -30,9 +32,21 @@ A keyboard-first Neovim colorscheme design studio written in Rust, grounded in p
 # Terminal TUI studio
 cargo run --release
 
-# Interactive local Web Studio (same Rust OKLCH/APCA engine + OKLCH Harmony Disc)
+# Web studio with a real Neovim preview
 cargo run --release -- web --open
 ```
+
+The public website lives in [`site/`](site/README.md). `tempera web` is the local version, for your own machine.
+
+### Web studio
+
+The web studio looks and works like a terminal program: framed panels for palettes, the whole theme, the ten colors and the selected color, all usable with the keyboard or the mouse. Press `?` for the keys, or hover over anything to see what it does. Seeds stay in the terminal studio.
+
+The preview is a real `nvim --embed` running the exported colorscheme on a small demo project in a temporary folder. It uses its own settings and never loads or changes your Neovim configuration.
+
+- It needs `nvim` on your `PATH`. Without it, you can still build and save a theme.
+- Neovim can run shell commands, so the preview only works on a loopback address and each request needs a per-run token. With `--host 0.0.0.0` it is turned off.
+- Browsers reserve `Ctrl+W`, `Ctrl+N` and `Ctrl+T`. Use `Space w` for window commands, and `Shift+Esc` to leave the editor.
 
 ### CLI Options
 
@@ -58,7 +72,7 @@ tempera export --seed 4f9a2c01 --name ember-slate --out ~/.config/nvim/colors/em
 tempera export --image photo.png --out -   # print Lua to stdout
 ```
 
-## Keymap
+## Terminal studio keymap
 
 | Key | Action |
 | --- | --- |
@@ -102,6 +116,8 @@ src/
 ├── export/
 │   ├── lua.rs           # Standalone Lua generator + safe overwrite protection
 │   └── nvim_rpc.rs      # Optional live sync to running Neovim servers
+├── nvim_embed.rs        # Embedded Neovim process for the web preview
+├── web.rs               # Local HTTP server and JSON API
 ├── app/
 │   ├── state.rs         # Studio state, history, variations, image discovery, export flow
 │   └── input.rs         # Keyboard-first Vim-inspired input dispatch
@@ -114,4 +130,4 @@ src/
 
 ## License
 
-Dual-licensed under MIT OR Apache-2.0.
+Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your choice. The icon font in `site/src/fonts` keeps its own [license](site/src/fonts/OFL.txt).
