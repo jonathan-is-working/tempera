@@ -448,6 +448,7 @@ impl ResolvedTheme {
         add(ts, "@markup.link.label", HighlightSpec::fg(p.func));
         add(ts, "@markup.raw", HighlightSpec::fg(p.string));
         add(ts, "@markup.list", HighlightSpec::fg(p.accent));
+        add(ts, "@markup.quote", HighlightSpec::fg(p.fg_muted).italic());
 
         add(ts, "@diff.plus", HighlightSpec::link("Added"));
         add(ts, "@diff.minus", HighlightSpec::link("Removed"));
@@ -497,6 +498,33 @@ impl ResolvedTheme {
         add(pl, "WhichKeyDesc", HighlightSpec::fg(p.accent));
         add(pl, "WhichKeyNormal", HighlightSpec::bg(p.bg_dim));
         add(pl, "WhichKeySeparator", HighlightSpec::fg(p.fg_subtle));
+
+        // render-markdown.nvim. Headings have no colored band: its defaults borrow the diff colors.
+        let heading = |c| HighlightSpec::fg(c).bold();
+        add(pl, "RenderMarkdownH1", heading(p.accent));
+        add(pl, "RenderMarkdownH2", heading(p.func));
+        add(pl, "RenderMarkdownH3", heading(p.string));
+        add(pl, "RenderMarkdownH4", HighlightSpec::fg(p.fg_muted));
+        add(pl, "RenderMarkdownH5", HighlightSpec::fg(p.fg_muted));
+        add(pl, "RenderMarkdownH6", HighlightSpec::fg(p.fg_muted));
+        add(pl, "RenderMarkdownH1Bg", HighlightSpec::link("RenderMarkdownH1"));
+        add(pl, "RenderMarkdownH2Bg", HighlightSpec::link("RenderMarkdownH2"));
+        add(pl, "RenderMarkdownH3Bg", HighlightSpec::link("RenderMarkdownH3"));
+        add(pl, "RenderMarkdownH4Bg", HighlightSpec::link("RenderMarkdownH4"));
+        add(pl, "RenderMarkdownH5Bg", HighlightSpec::link("RenderMarkdownH5"));
+        add(pl, "RenderMarkdownH6Bg", HighlightSpec::link("RenderMarkdownH6"));
+        add(pl, "RenderMarkdownCode", HighlightSpec::bg(p.bg_dim));
+        add(pl, "RenderMarkdownCodeBorder", HighlightSpec::fg_bg(p.border, p.bg_dim));
+        add(pl, "RenderMarkdownCodeInline", HighlightSpec::fg_bg(p.string, p.bg_dim));
+        add(pl, "RenderMarkdownBullet", HighlightSpec::fg(p.accent));
+        add(pl, "RenderMarkdownUnchecked", HighlightSpec::fg(p.fg_muted));
+        add(pl, "RenderMarkdownChecked", HighlightSpec::fg(p.diff_add));
+        add(pl, "RenderMarkdownTodo", HighlightSpec::fg(p.warn));
+        add(pl, "RenderMarkdownLink", HighlightSpec::link("@markup.link.label"));
+        add(pl, "RenderMarkdownQuote", HighlightSpec::fg(p.border));
+        add(pl, "RenderMarkdownDash", HighlightSpec::fg(p.border));
+        add(pl, "RenderMarkdownTableHead", HighlightSpec::fg(p.accent));
+        add(pl, "RenderMarkdownTableRow", HighlightSpec::fg(p.border));
 
         let mut index = HashMap::with_capacity(entries.len());
         for (i, e) in entries.iter().enumerate() {
