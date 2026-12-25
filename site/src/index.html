@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tempera: make a Neovim colorscheme</title>
+  <meta name="description" content="Make a Neovim colorscheme in your browser, try it on real code, then share it or download it." />
+  <meta property="og:title" content="tempera: make your own Neovim colorscheme" />
+  <meta property="og:description" content="Make a Neovim colorscheme in your browser, try it on real code, then share it or download it." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="{{SITE_URL}}preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The tempera editor next to a Neovim window wearing the new colors" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%2359d8c0' d='M0 0h8v8H0z'/%3E%3Cpath fill='%23f7af98' d='M8 0h8v8H8z'/%3E%3Cpath fill='%237ac9da' d='M0 8h8v8H0z'/%3E%3Cpath fill='%23eead87' d='M8 8h8v8H8z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <p id="loading" class="loading">Mixing colors</p>
+  <header class="bar">
+    <h1>tempera</h1>
+    <input id="name" type="text" maxlength="48" spellcheck="false" autocomplete="off" aria-label="Theme name" data-tip="Theme name. Click to change it." />
+    <span id="message" role="status"></span>
+    <button type="button" data-do="roll" data-tip="A new random theme. Locked colors stay."><kbd>space</kbd>Roll</button>
+    <button type="button" data-do="undo" data-tip="Goes back one change."><kbd>u</kbd>Undo</button>
+    <button type="button" data-do="redo" data-tip="Brings the change back."><kbd>^r</kbd>Redo</button>
+    <button type="button" data-do="image" data-tip="Uses a picture's colors. Never uploaded."><kbd>i</kbd>From image</button>
+    <button type="button" data-do="forget" data-tip="Stops using your picture for new themes." hidden><kbd>f</kbd>Forget image</button>
+    <button type="button" data-do="share" class="strong" data-tip="Send it to a friend or use it in Neovim." data-key="s">Share</button>
+  </header>
+
+  <aside class="editor">
+    <section class="panel" id="panel-palettes" aria-labelledby="t1">
+      <h2 id="t1" data-tip="Pick a theme to start from."><b>1</b> Palettes</h2>
+      <button type="button" class="corner" data-do="more" data-tip="Shows three new palettes." data-key="r">new ones</button>
+      <div class="rows" role="listbox" aria-label="Palettes"></div>
+    </section>
+    <section class="panel" id="panel-theme" aria-labelledby="t2">
+      <h2 id="t2" data-tip="Changes every color at once."><b>2</b> Whole theme</h2>
+      <div class="rows"></div>
+    </section>
+    <section class="panel" id="panel-colors" aria-labelledby="t3">
+      <h2 id="t3" data-tip="Select a color to edit it."><b>3</b> Colors</h2>
+      <button type="button" class="corner" data-do="unlock" data-tip="Unlocks every color." hidden>unlock all</button>
+      <div class="rows" role="group" aria-label="Colors"></div>
+    </section>
+    <section class="panel" id="panel-edit" aria-labelledby="t4">
+      <h2 id="t4" data-tip="Changes only the selected color."><b>4</b> Edit <span id="edit-name"></span></h2>
+      <div id="picker" class="picker" data-tip="Drag to pick a color. Higher is more vivid."><canvas aria-hidden="true"></canvas></div>
+      <div class="rows"></div>
+    </section>
+  </aside>
+
+  <main class="panel nvim" id="panel-nvim" aria-labelledby="t5">
+    <h2 id="t5" data-tip="Click a word to edit its color."><b>5</b> Neovim preview</h2>
+    <div id="nvim" class="nv">
+      <div class="tabline">
+        <button type="button" class="more" tabindex="-1" aria-label="Tabs on the left"></button>
+        <div class="tabs"></div>
+        <button type="button" class="more" tabindex="-1" aria-label="Tabs on the right"></button>
+      </div>
+      <div class="split">
+        <div class="tree" aria-label="Files" hidden></div>
+        <div class="body"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="bar" id="keybar"></footer>
+
+  <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden />
+
+  <dialog id="share-dialog" class="panel" aria-labelledby="t6">
+    <h2 id="t6">Share <span class="file-name"></span></h2>
+    <button type="button" class="corner" data-close aria-label="esc, close"><kbd>esc</kbd></button>
+    <h3>Send it</h3>
+    <p>Anyone who opens the link gets this exact theme.</p>
+    <div class="actions">
+      <button type="button" class="action strong" id="copy-link" data-tip="Copies a link to this theme."><kbd>l</kbd> <span>Copy the link</span></button>
+    </div>
+    <h3>Use it in Neovim</h3>
+    <ol>
+      <li>Get the file. It needs no plugin.
+        <div class="actions">
+          <button type="button" class="action" id="download" data-tip="Saves the theme file."><kbd>d</kbd> Download</button>
+          <button type="button" class="action" id="copy-code" data-tip="Copies the file's content."><kbd>y</kbd> <span>Copy the code</span></button>
+        </div>
+      </li>
+      <li>Put it here:<br /><code>~/.config/nvim/colors/<span class="file-name"></span>.lua</code></li>
+      <li>In Neovim, run:<br /><code>:colorscheme <span class="file-name"></span></code></li>
+    </ol>
+  </dialog>
+
+  <dialog id="image-dialog" class="panel" aria-labelledby="t8">
+    <h2 id="t8">Colors from <span id="image-name"></span></h2>
+    <button type="button" class="corner" data-close aria-label="esc, close"><kbd>esc</kbd></button>
+    <div class="image-result">
+      <div>
+        <div id="image-picture"></div>
+        <h3>Found in your picture</h3>
+        <div id="image-found" aria-hidden="true"></div>
+      </div>
+      <div>
+        <h3>Your new theme</h3>
+        <ul id="image-theme"></ul>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="action strong" id="image-keep" data-tip="Keeps this theme. You can still edit it."><kbd>enter</kbd> Use it</button>
+      <button type="button" class="action" id="image-again" data-tip="Same picture, another theme."><kbd>space</kbd> Try another</button>
+      <button type="button" class="action" id="image-back" data-tip="Brings back the theme you had before."><kbd>u</kbd> Go back</button>
+    </div>
+  </dialog>
+
+  <dialog id="help-dialog" class="panel" aria-labelledby="t7">
+    <h2 id="t7">Keys</h2>
+    <button type="button" class="corner" data-close aria-label="esc, close"><kbd>esc</kbd></button>
+    <div id="help" class="menu"></div>
+  </dialog>
+
+  <div id="tip" class="tip" popover="manual" role="tooltip"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
