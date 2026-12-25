@@ -2,6 +2,7 @@
 name = "tempera"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.90"
 description = "A keyboard-first Neovim colorscheme design studio grounded in perceptual color science"
 license = "MIT OR Apache-2.0"
 

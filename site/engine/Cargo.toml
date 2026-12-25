@@ -2,6 +2,7 @@
 name = "tempera-engine"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.90"
 description = "The tempera color engine for the browser"
 license = "MIT OR Apache-2.0"
 
