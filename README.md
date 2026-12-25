@@ -1,6 +1,12 @@
-# tempera
+# 🎨 tempera
 
-tempera makes Neovim colorschemes, in your terminal or your browser. Generate a palette, adjust it while you see it on real code, and export one Lua file that needs no plugin.
+**Make a Neovim colorscheme you'll actually want to keep.**
+
+[![CI](https://github.com/jonathan-is-working/tempera/actions/workflows/ci.yml/badge.svg)](https://github.com/jonathan-is-working/tempera/actions/workflows/ci.yml)
+[![Rust 1.90+](https://img.shields.io/badge/Rust-1.90%2B-b7410e)](#install)
+[![License: MIT or Apache-2.0](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)](#license)
+
+Generate a palette in your terminal or browser, adjust it on real code, and export one Lua file that needs no plugin.
 
 ![The web studio: palettes and color controls on the left, Rust code in a live Neovim on the right](assets/web-studio.png)
 
