@@ -492,9 +492,10 @@ impl ResolvedTheme {
         add(pl, "IblIndent", HighlightSpec::fg(p.bg_highlight));
         add(pl, "IblScope", HighlightSpec::fg(p.border));
 
-        add(pl, "WhichKey", HighlightSpec::fg(p.accent).bold());
+        add(pl, "WhichKey", HighlightSpec::fg(p.fg));
         add(pl, "WhichKeyGroup", HighlightSpec::fg(p.func));
-        add(pl, "WhichKeyDesc", HighlightSpec::fg(p.fg));
+        add(pl, "WhichKeyDesc", HighlightSpec::fg(p.accent));
+        add(pl, "WhichKeyNormal", HighlightSpec::bg(p.bg_dim));
         add(pl, "WhichKeySeparator", HighlightSpec::fg(p.fg_subtle));
 
         let mut index = HashMap::with_capacity(entries.len());
