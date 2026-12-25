@@ -1,0 +1,16 @@
+diff --git a/src/palette.rs b/src/palette.rs
+index 3f1c2ab..9d07e41 100644
+--- a/src/palette.rs
++++ b/src/palette.rs
+@@ -4,8 +4,9 @@
+ #[derive(Debug, Clone, Copy, PartialEq)]
+ pub struct Pigment {
+     pub lightness: f64,
+-    pub saturation: f64,
++    pub chroma: f64,
++    pub hue: f64,
+ }
+ 
+ impl Pigment {
+-    pub const MIN_CONTRAST: f64 = 4.5;
++    pub const MIN_CONTRAST: f64 = 64.0;
