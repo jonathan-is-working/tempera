@@ -422,6 +422,18 @@ impl AppState {
         cards
     }
 
+    /// The current theme as a card, so it can be shown and picked next to its variations.
+    pub fn current_as_card(&self) -> VariationCard {
+        VariationCard {
+            seed: self.seed,
+            name: self.name.clone(),
+            strategy: self.cfg.strategy,
+            palette: self.palette.clone(),
+            theme: self.theme.clone(),
+            score: self.score.clone(),
+        }
+    }
+
     pub fn adopt_variation_card(&mut self, card: VariationCard) {
         self.seed = card.seed;
         self.cfg.strategy = card.strategy;

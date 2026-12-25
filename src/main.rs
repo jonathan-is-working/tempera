@@ -1,6 +1,7 @@
 mod app;
 mod color;
 mod export;
+mod nvim_embed;
 mod theme;
 mod ui;
 mod web;

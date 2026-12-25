@@ -20,17 +20,34 @@ use crate::color::naming::sanitize_scheme_name;
 use crate::color::{apca_lc, wcag_contrast, Oklch, Rgb};
 use crate::export::lua::{default_export_path, next_available_path, render_lua, write_lua_file};
 use crate::export::nvim_rpc::discover_nvim_sockets;
+use crate::nvim_embed::{random_token, InputEvent, NvimEmbed, Poll};
 use crate::theme::{DerivedPalette, TokenRole};
 
 const EMBED_HTML: &str = include_str!("../web/index.html");
 const EMBED_CSS: &str = include_str!("../web/styles.css");
 const EMBED_JS: &str = include_str!("../web/app.js");
+const EMBED_NVIM_JS: &str = include_str!("../web/nvim.js");
+
+const TOKEN_PLACEHOLDER: &str = "{{TEMPERA_TOKEN}}";
 
 pub struct WebServerConfig {
     pub host: String,
     pub port: u16,
     pub dev_dir: Option<PathBuf>,
     pub open_browser: bool,
+}
+
+/// Access rules for the embedded Neovim, which can run shell commands.
+struct NvimAccess {
+    /// `None` when the preview is off: Neovim is missing or the server is reachable from the network.
+    token: Option<String>,
+}
+
+struct Studio {
+    shared: Mutex<SharedStudio>,
+    nvim: NvimEmbed,
+    access: NvimAccess,
+    dev_dir: Option<PathBuf>,
 }
 
 struct SharedStudio {
@@ -54,20 +71,63 @@ pub fn run_web_server(app: AppState, cfg: WebServerConfig) -> Result<()> {
         let _ = open_in_browser(&url);
     }
 
-    let shared = Arc::new(Mutex::new(SharedStudio {
-        app,
-        last_variations: Vec::new(),
-    }));
+    let local_only = is_loopback(&cfg.host);
+    if !local_only {
+        eprintln!("  Neovim preview is off: it is only available on a loopback address.");
+    }
+    let token = (local_only && NvimEmbed::is_installed()).then(random_token);
 
+    let studio = Arc::new(Studio {
+        shared: Mutex::new(SharedStudio {
+            app,
+            last_variations: Vec::new(),
+        }),
+        nvim: NvimEmbed::default(),
+        access: NvimAccess { token },
+        dev_dir: cfg.dev_dir,
+    });
+
+    // One thread per request, because the Neovim event route holds its request open.
     for request in server.incoming_requests() {
-        let studio = Arc::clone(&shared);
-        let dev_dir = cfg.dev_dir.clone();
-        if let Err(err) = handle_request(request, &studio, dev_dir.as_deref()) {
-            eprintln!("web error: {err}");
-        }
+        let studio = Arc::clone(&studio);
+        std::thread::spawn(move || {
+            if let Err(err) = handle_request(request, &studio) {
+                eprintln!("web error: {err}");
+            }
+        });
     }
 
     Ok(())
+}
+
+fn is_loopback(host: &str) -> bool {
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    host == "localhost"
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
+fn header<'a>(req: &'a Request, name: &'static str) -> Option<&'a str> {
+    req.headers()
+        .iter()
+        .find(|h| h.field.equiv(name))
+        .map(|h| h.value.as_str())
+}
+
+/// The `Host` a browser sent must be a loopback name, which defeats DNS rebinding.
+fn has_loopback_host(host_header: Option<&str>) -> bool {
+    host_header.is_some_and(|value| {
+        let host = value
+            .rsplit_once(':')
+            .filter(|(_, port)| port.chars().all(|c| c.is_ascii_digit()))
+            .map_or(value, |(host, _)| host);
+        is_loopback(host)
+    })
+}
+
+fn nvim_request_allowed(access: &NvimAccess, host: Option<&str>, token: Option<&str>) -> bool {
+    access.token.is_some() && has_loopback_host(host) && token == access.token.as_deref()
 }
 
 fn open_in_browser(url: &str) -> Result<()> {
@@ -98,15 +158,23 @@ fn open_in_browser(url: &str) -> Result<()> {
 
 fn handle_request(
     mut req: Request,
-    shared: &Mutex<SharedStudio>,
-    dev_dir: Option<&std::path::Path>,
+    studio: &Studio,
 ) -> Result<()> {
+    let shared = &studio.shared;
+    let dev_dir = studio.dev_dir.as_deref();
     let method = req.method().clone();
     let url = req.url().split('?').next().unwrap_or("/").to_string();
 
     match (method, url.as_str()) {
         (Method::Get, "/" | "/index.html") => {
-            let body = load_asset(dev_dir, "index.html", EMBED_HTML);
+            let token = studio
+                .access
+                .token
+                .as_deref()
+                .filter(|_| has_loopback_host(header(&req, "Host")))
+                .unwrap_or("");
+            let body = load_asset(dev_dir, "index.html", EMBED_HTML)
+                .replace(TOKEN_PLACEHOLDER, token);
             send_bytes(req, 200, "text/html; charset=utf-8", body.into_bytes())
         }
         (Method::Get, "/styles.css") => {
@@ -122,6 +190,26 @@ fn handle_request(
                 body.into_bytes(),
             )
         }
+        (Method::Get, "/nvim.js") => {
+            let body = load_asset(dev_dir, "nvim.js", EMBED_NVIM_JS);
+            send_bytes(
+                req,
+                200,
+                "application/javascript; charset=utf-8",
+                body.into_bytes(),
+            )
+        }
+        (Method::Post, path) if path.starts_with("/api/nvim/") => {
+            let allowed = nvim_request_allowed(
+                &studio.access,
+                header(&req, "Host"),
+                header(&req, "X-Tempera-Token"),
+            );
+            if !allowed {
+                return send_error(req, 403, "Neovim preview is not available");
+            }
+            handle_nvim_request(req, studio, path)
+        }
         (Method::Get, "/api/state") => {
             let guard = shared.lock().unwrap();
             let payload = serialize_state(&guard.app);
@@ -131,6 +219,7 @@ fn handle_request(
             let mut guard = shared.lock().unwrap();
             guard.app.roll_new();
             let payload = serialize_state(&guard.app);
+            studio.nvim.apply_theme(&payload.lua);
             send_json(req, 200, &payload)
         }
         (Method::Post, "/api/action") => {
@@ -144,11 +233,13 @@ fn handle_request(
                 return send_error(req, 400, &e.to_string());
             }
             let payload = serialize_state(&guard.app);
+            studio.nvim.apply_theme(&payload.lua);
             send_json(req, 200, &payload)
         }
         (Method::Post, "/api/variations") => {
             let mut guard = shared.lock().unwrap();
-            let cards = guard.app.generate_variation_cards();
+            let mut cards = vec![guard.app.current_as_card()];
+            cards.extend(guard.app.generate_variation_cards().into_iter().skip(1));
             let dto: Vec<VariationDto> = cards.iter().map(serialize_variation).collect();
             guard.last_variations = cards;
             send_json(req, 200, &dto)
@@ -170,6 +261,7 @@ fn handle_request(
             };
             guard.app.adopt_variation_card(card);
             let payload = serialize_state(&guard.app);
+            studio.nvim.apply_theme(&payload.lua);
             send_json(req, 200, &payload)
         }
         (Method::Post, "/api/image") => {
@@ -194,6 +286,7 @@ fn handle_request(
             let mut guard = shared.lock().unwrap();
             guard.app.apply_image_mood(mood);
             let payload = serialize_state(&guard.app);
+            studio.nvim.apply_theme(&payload.lua);
             send_json(req, 200, &payload)
         }
         (Method::Post, "/api/export") => {
@@ -276,6 +369,54 @@ fn handle_request(
                 state: serialize_state(&guard.app),
             };
             send_json(req, 200, &resp)
+        }
+        _ => send_error(req, 404, "not found"),
+    }
+}
+
+fn handle_nvim_request(mut req: Request, studio: &Studio, path: &str) -> Result<()> {
+    #[derive(Deserialize)]
+    struct OpenReq {
+        cols: u16,
+        rows: u16,
+    }
+    #[derive(Deserialize)]
+    struct PollReq {
+        epoch: u64,
+    }
+
+    let body = read_body_string(&mut req)?;
+    match path {
+        "/api/nvim/open" => {
+            let Ok(size) = serde_json::from_str::<OpenReq>(&body) else {
+                return send_error(req, 400, "invalid size");
+            };
+            // Hold the studio lock so a theme change cannot slip in while Neovim starts.
+            let guard = studio.shared.lock().unwrap();
+            let lua = render_lua(&guard.app.theme, &guard.app.export_metadata());
+            match studio.nvim.open(size.cols, size.rows, &lua) {
+                Ok(epoch) => send_json(req, 200, &serde_json::json!({ "epoch": epoch })),
+                Err(e) => send_error(req, 500, &e.to_string()),
+            }
+        }
+        "/api/nvim/poll" => {
+            let Ok(poll) = serde_json::from_str::<PollReq>(&body) else {
+                return send_error(req, 400, "invalid epoch");
+            };
+            let reply = match studio.nvim.poll(poll.epoch) {
+                Poll::Events(batches) => serde_json::json!({ "batches": batches }),
+                Poll::Superseded => serde_json::json!({ "closed": "superseded" }),
+                Poll::Exited => serde_json::json!({ "closed": "exited" }),
+            };
+            send_json(req, 200, &reply)
+        }
+        "/api/nvim/input" => {
+            let Ok(events) = serde_json::from_str::<Vec<InputEvent>>(&body) else {
+                return send_error(req, 400, "invalid input");
+            };
+            // Neovim may have just quit; the poll route reports that.
+            let _ = studio.nvim.input(events);
+            send_json(req, 200, &serde_json::json!({ "ok": true }))
         }
         _ => send_error(req, 404, "not found"),
     }
@@ -664,6 +805,24 @@ fn serialize_variation(card: &VariationCard) -> VariationDto {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nvim_routes_need_a_loopback_host_and_the_token() {
+        let on = NvimAccess {
+            token: Some("secret".into()),
+        };
+        let ok = Some("127.0.0.1:4173");
+        assert!(nvim_request_allowed(&on, ok, Some("secret")));
+        assert!(nvim_request_allowed(&on, Some("localhost:4173"), Some("secret")));
+        assert!(nvim_request_allowed(&on, Some("[::1]:4173"), Some("secret")));
+        assert!(!nvim_request_allowed(&on, ok, Some("wrong")));
+        assert!(!nvim_request_allowed(&on, ok, None));
+        assert!(!nvim_request_allowed(&on, Some("evil.example:4173"), Some("secret")));
+        assert!(!nvim_request_allowed(&on, None, Some("secret")));
+
+        let off = NvimAccess { token: None };
+        assert!(!nvim_request_allowed(&off, ok, None));
+    }
 
     #[test]
     fn api_state_serialization_and_actions_work() {

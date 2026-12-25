@@ -3,390 +3,84 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>tempera — Neovim Colorscheme Design Studio</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <meta name="tempera-token" content="{{TEMPERA_TOKEN}}" />
+  <title>tempera</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
-    <div class="drop-card">
-      <div class="drop-mark">◆</div>
-      <div class="drop-title">Drop image to extract atmosphere</div>
-      <div class="drop-sub">Quantized in perceptual Oklab · PNG, JPEG, WebP, GIF</div>
-    </div>
-  </div>
+  <header class="bar">
+    <h1>tempera</h1>
+    <span id="theme-name" data-tip="Theme name."></span>
+    <span id="message" role="status"></span>
+    <button type="button" data-do="roll" data-tip="A new random theme. Locked colors stay."><kbd>space</kbd>Roll</button>
+    <button type="button" data-do="undo" data-tip="Goes back one change."><kbd>u</kbd>Undo</button>
+    <button type="button" data-do="redo" data-tip="Brings the change back."><kbd>^r</kbd>Redo</button>
+    <button type="button" data-do="image" data-tip="Uses the colors of a picture."><kbd>i</kbd>From image</button>
+    <button type="button" data-do="forget" data-tip="Stops using your picture for new themes." hidden>Forget image</button>
+    <button type="button" data-do="save" data-tip="Saves the theme to Neovim or a file."><kbd>s</kbd>Save</button>
+  </header>
 
-  <div class="studio-shell">
-    <!-- Top Atelier Header -->
-    <header class="atelier-bar">
-      <div class="brand-cluster">
-        <span class="brand-mark" aria-hidden="true">◆</span>
-        <span class="brand-name">tempera</span>
-        <span class="divider-dot" aria-hidden="true">·</span>
-        <h1 id="theme-title" class="theme-title" title="Click to rename colorscheme">teal-dusk</h1>
-        <button id="seed-pill" class="meta-pill mono" title="Click to jump to a specific seed">#4f9a2c01</button>
-        <div class="health-pill mono" id="health-pill" title="Minimum syntax APCA contrast & pairwise Oklab distinctness">
-          <span class="health-dot"></span>
-          <span id="health-lc">Lc 65</span>
-          <span class="muted">·</span>
-          <span id="health-de">ΔE 0.14</span>
-        </div>
-      </div>
+  <aside class="editor">
+    <section class="panel" id="panel-palettes" aria-labelledby="t1">
+      <h2 id="t1" data-tip="Pick a theme to start from."><b>1</b> Palettes</h2>
+      <button type="button" class="corner" data-do="more" data-tip="Shows three new palettes."><kbd>r</kbd>new ones</button>
+      <div class="rows" role="listbox" aria-label="Palettes"></div>
+    </section>
+    <section class="panel" id="panel-theme" aria-labelledby="t2">
+      <h2 id="t2" data-tip="Changes every color at once."><b>2</b> Whole theme</h2>
+      <div class="rows"></div>
+    </section>
+    <section class="panel" id="panel-colors" aria-labelledby="t3">
+      <h2 id="t3" data-tip="Select a color to edit it."><b>3</b> Colors</h2>
+      <button type="button" class="corner" data-do="unlock" data-tip="Unlocks every color." hidden>unlock all</button>
+      <div class="rows" role="listbox" aria-label="Colors"></div>
+    </section>
+    <section class="panel" id="panel-edit" aria-labelledby="t4">
+      <h2 id="t4" data-tip="Changes only the selected color."><b>4</b> Edit <span id="edit-name"></span></h2>
+      <div id="picker" class="picker" data-tip="Drag to pick a color. Higher is more vivid."><canvas aria-hidden="true"></canvas></div>
+      <div class="rows"></div>
+    </section>
+  </aside>
 
-      <div class="action-cluster">
-        <div class="harmony-select-wrap" title="Harmony strategy (press m to cycle)">
-          <select id="harmony-select" class="harmony-select" aria-label="Harmony strategy">
-            <option value="analogous">analogous</option>
-            <option value="split-comp">split-comp</option>
-            <option value="triadic">triadic</option>
-            <option value="warm-cool">warm-cool</option>
-            <option value="mono-accent">mono-accent</option>
-            <option value="tetradic">tetradic</option>
-          </select>
-        </div>
-
-        <button id="btn-polarity" class="tool-btn" title="Flip Dark / Light polarity (t)">
-          <span id="polarity-icon">◐</span>
-          <span id="polarity-label">Dark</span>
-        </button>
-
-        <button id="btn-variations" class="tool-btn" title="Compare 4 live variations (v)">
-          Variations <kbd>v</kbd>
-        </button>
-
-        <button id="btn-image" class="tool-btn" title="Extract mood from an image">
-          Image
-        </button>
-        <input id="image-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden />
-
-        <div class="undo-group">
-          <button id="btn-undo" class="icon-btn" title="Undo (u)" aria-label="Undo">↶</button>
-          <button id="btn-redo" class="icon-btn" title="Redo (Ctrl+r)" aria-label="Redo">↷</button>
-        </div>
-
-        <button id="btn-nvim" class="tool-btn nvim-btn" title="Live sync to running Neovim server (n)" hidden>
-          <span class="nvim-dot"></span> Neovim
-        </button>
-
-        <button id="btn-roll" class="primary-btn" title="Generate new contrast-scored palette (Space)">
-          Roll <kbd>Space</kbd>
-        </button>
-
-        <button id="btn-export" class="export-btn" title="Export standalone Neovim Lua (e)">
-          Export .lua <kbd>e</kbd>
-        </button>
-
-        <button id="btn-help" class="icon-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
-      </div>
-    </header>
-
-    <!-- Main Two-Stage Workspace -->
-    <main class="workspace">
-      <!-- Left Column: The Pigment Bench -->
-      <aside class="pigment-bench" aria-label="Pigment Bench">
-        <!-- Signature Centerpiece: Live Interactive OKLCH Harmony Disc -->
-        <section class="wheel-section">
-          <div class="section-head">
-            <span class="section-label">OKLCH Harmony Plane</span>
-            <span class="section-hint mono" id="wheel-readout">drag any pigment pin</span>
-          </div>
-          <div class="wheel-stage">
-            <canvas id="oklch-wheel" width="260" height="260" aria-label="Interactive OKLCH Hue-Chroma Harmony Wheel"></canvas>
-          </div>
-        </section>
-
-        <!-- 10 Authorable Semantic Pigments -->
-        <section class="swatches-section">
-          <div class="section-head">
-            <span class="section-label">Pigments</span>
-            <button id="btn-unlock-all" class="ghost-link" hidden>Unlock all</button>
-            <span class="section-hint mono" id="lock-hint">j/k select · l lock</span>
-          </div>
-          <div id="swatch-list" class="swatch-list" role="listbox" aria-label="Semantic pigments"></div>
-        </section>
-
-        <!-- Selected Pigment Direct OKLCH Lab -->
-        <section class="inspector-section">
-          <div class="inspector-top">
-            <div class="inspector-identity">
-              <span id="insp-chip" class="insp-chip"></span>
-              <div>
-                <div class="insp-title-row">
-                  <strong id="insp-name">keyword</strong>
-                  <input id="insp-hex" class="hex-input mono" type="text" maxlength="7" aria-label="Pigment hex color" />
-                </div>
-                <div id="insp-desc" class="insp-desc">Control flow, storage &amp; language keywords</div>
-              </div>
-            </div>
-            <div class="inspector-actions">
-              <button id="btn-auto-lc" class="mini-btn" title="Solve lightness to hit APCA target (a)">Auto-Lc</button>
-              <button id="btn-copy-hex" class="mini-btn" title="Copy hex (y)">Copy</button>
-            </div>
-          </div>
-
-          <div class="oklch-tracks">
-            <div class="track-row">
-              <span class="track-axis mono">L</span>
-              <div class="track-wrap">
-                <canvas id="track-l-canvas" class="track-canvas" width="220" height="14"></canvas>
-                <input id="slider-l" class="track-input" type="range" min="0.06" max="0.985" step="0.005" aria-label="Lightness" />
-              </div>
-              <span id="val-l" class="track-val mono">0.78</span>
-            </div>
-
-            <div class="track-row">
-              <span class="track-axis mono">C</span>
-              <div class="track-wrap">
-                <canvas id="track-c-canvas" class="track-canvas" width="220" height="14"></canvas>
-                <input id="slider-c" class="track-input" type="range" min="0" max="0.28" step="0.002" aria-label="Chroma" />
-              </div>
-              <span id="val-c" class="track-val mono">0.124</span>
-            </div>
-
-            <div class="track-row">
-              <span class="track-axis mono">H</span>
-              <div class="track-wrap">
-                <canvas id="track-h-canvas" class="track-canvas" width="220" height="14"></canvas>
-                <input id="slider-h" class="track-input" type="range" min="0" max="359" step="1" aria-label="Hue" />
-              </div>
-              <span id="val-h" class="track-val mono">175°</span>
-            </div>
-          </div>
-
-          <div class="contrast-strip mono" id="insp-contrast">
-            <span>APCA <strong id="insp-lc">Lc 65</strong></span>
-            <span>WCAG <strong id="insp-wcag">8.4:1</strong></span>
-            <span class="muted" id="insp-target">target Lc 68</span>
-          </div>
-        </section>
-
-        <!-- Studio Global Tone Dials -->
-        <section class="dials-section">
-          <div class="section-head">
-            <span class="section-label">Atmosphere Dials</span>
-          </div>
-          <div class="dial-grid">
-            <label class="dial-row">
-              <span>Chroma</span>
-              <input id="dial-chroma" class="std-range" type="range" min="0.05" max="1" step="0.02" />
-              <span id="dial-chroma-val" class="mono">52%</span>
-            </label>
-            <label class="dial-row">
-              <span>Contrast</span>
-              <input id="dial-contrast" class="std-range" type="range" min="0.05" max="1" step="0.02" />
-              <span id="dial-contrast-val" class="mono">55%</span>
-            </label>
-            <label class="dial-row">
-              <span>Warmth</span>
-              <input id="dial-warmth" class="std-range" type="range" min="-1" max="1" step="0.04" />
-              <span id="dial-warmth-val" class="mono">0</span>
-            </label>
-          </div>
-        </section>
-      </aside>
-
-      <!-- Right Column: Live Neovim Studio Canvas -->
-      <section class="editor-stage" aria-label="Live Neovim Preview">
-        <!-- Buffer Tab Strip -->
-        <div class="tab-bar">
-          <div class="tabs" role="tablist">
-            <button class="tab active" data-tab="rust" role="tab" aria-selected="true">palette.rs</button>
-            <button class="tab" data-tab="lua" role="tab" aria-selected="false">studio.lua</button>
-            <button class="tab" data-tab="tsx" role="tab" aria-selected="false">canvas.tsx</button>
-            <button class="tab" data-tab="diff" role="tab" aria-selected="false">inspect.diff</button>
-            <button class="tab" data-tab="output" role="tab" aria-selected="false">export.lua</button>
-          </div>
-          <div class="tab-tools">
-            <button id="btn-float-toggle" class="mini-btn" title="Toggle floating LSP Hover &amp; Pmenu card (p)">
-              LSP Float <kbd>p</kbd>
-            </button>
-          </div>
-        </div>
-
-        <!-- Code Buffer Viewport -->
-        <div class="editor-viewport-wrap">
-          <div id="code-viewport" class="code-viewport mono" tabindex="0"></div>
-
-          <!-- Optional Floating LSP Hover + Completion Pmenu Preview -->
-          <div id="lsp-float" class="lsp-float mono" hidden>
-            <div class="float-title">LSP Hover &amp; Pmenu</div>
-            <div class="float-sig">
-              <span class="tok-keyword">fn</span> <span class="tok-func">solve_apca</span><span class="tok-punct">(</span><span class="tok-param">target</span><span class="tok-punct">:</span> <span class="tok-type-builtin">f64</span><span class="tok-punct">)</span> <span class="tok-op">-&gt;</span> <span class="tok-type">Oklch</span>
-            </div>
-            <div class="float-doc tok-comment">Binary-searches perceptual L to guarantee |Lc|.</div>
-            <div class="float-sep"></div>
-            <div class="pmenu-item selected">
-              <span>solve_apca</span>
-              <span class="pmenu-meta"><span class="tok-type">Method</span> <span class="muted">oklch</span></span>
-            </div>
-            <div class="pmenu-item">
-              <span>mix_oklab</span>
-              <span class="pmenu-meta"><span class="tok-type">Method</span> <span class="muted">oklch</span></span>
-            </div>
-            <div class="pmenu-item">
-              <span>clamp_gamut</span>
-              <span class="pmenu-meta"><span class="tok-type">Method</span> <span class="muted">oklch</span></span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Authentic Neovim Statusline -->
-        <div class="nvim-statusline mono">
-          <div class="sl-left">
-            <span class="sl-mode">NORMAL</span>
-            <span id="sl-file" class="sl-file">src/palette.rs</span>
-            <span class="sl-branch">main</span>
-            <span class="sl-diag">
-              <span class="diag-err">●1</span>
-              <span class="diag-warn">▲1</span>
-              <span class="diag-info">◆1</span>
-            </span>
-          </div>
-          <div class="sl-right">
-            <span id="sl-ft">rust</span>
-            <span class="muted">utf-8</span>
-            <span>Ln 12, Col 24</span>
-          </div>
-        </div>
-
-        <!-- Bottom Surface, ANSI 16 & Image Mood Specimen Strip -->
-        <footer class="specimen-ribbon">
-          <div class="specimen-group">
-            <span class="specimen-label">Surfaces</span>
-            <div class="surface-chips mono" id="surface-chips">
-              <span class="surf-chip" style="background:var(--bg-dim)">dim</span>
-              <span class="surf-chip" style="background:var(--bg-float)">float</span>
-              <span class="surf-chip" style="background:var(--bg-highlight)">line</span>
-              <span class="surf-chip" style="background:var(--bg-selection)">visual</span>
-              <span class="surf-chip" style="background:var(--bg-search)">search</span>
-            </div>
-          </div>
-
-          <div class="specimen-group">
-            <span class="specimen-label">Signals</span>
-            <div class="signal-chips mono">
-              <span class="sig-pill sig-err">● err</span>
-              <span class="sig-pill sig-warn">▲ warn</span>
-              <span class="sig-pill sig-info">◆ info</span>
-              <span class="sig-pill sig-hint">· hint</span>
-            </div>
-          </div>
-
-          <div class="specimen-group">
-            <span class="specimen-label">ANSI 0–15</span>
-            <div id="ansi-strip" class="ansi-strip"></div>
-          </div>
-
-          <div class="specimen-group image-mood-group" id="image-mood-strip">
-            <span class="specimen-label" id="image-mood-label">Image Mood</span>
-            <div id="image-mood-content" class="image-mood-content">
-              <button id="btn-drop-trigger" class="mood-drop-btn">Drop or pick image →</button>
-            </div>
-          </div>
-        </footer>
-      </section>
-    </main>
-  </div>
-
-  <!-- Modal: 4-Up Variations Gallery -->
-  <div id="modal-variations" class="modal-backdrop" hidden>
-    <div class="modal-sheet modal-wide" role="dialog" aria-modal="true" aria-labelledby="var-title">
-      <div class="modal-head">
-        <div>
-          <h2 id="var-title">Variations Gallery</h2>
-          <p class="modal-sub">Four live-rendered mutations anchored to your locked pigments. Press <kbd>1</kbd>–<kbd>4</kbd> to adopt or <kbd>Space</kbd> to reroll.</p>
-        </div>
-        <div class="modal-head-actions">
-          <button id="btn-var-reroll" class="primary-btn">Reroll 4 <kbd>Space</kbd></button>
-          <button class="icon-btn modal-close" data-close="modal-variations" aria-label="Close">✕</button>
-        </div>
-      </div>
-      <div id="variations-grid" class="variations-grid"></div>
-    </div>
-  </div>
-
-  <!-- Modal: Safe Standalone Lua Export -->
-  <div id="modal-export" class="modal-backdrop" hidden>
-    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="exp-title">
-      <div class="modal-head">
-        <div>
-          <h2 id="exp-title">Export Standalone Neovim Colorscheme</h2>
-          <p class="modal-sub">Zero runtime dependencies. Works directly with <code class="mono">:colorscheme</code>.</p>
-        </div>
-        <button class="icon-btn modal-close" data-close="modal-export" aria-label="Close">✕</button>
-      </div>
-
-      <div class="export-form">
-        <label class="field-label">
-          <span>Colorscheme name</span>
-          <input id="export-name-input" class="text-input mono" type="text" />
-        </label>
-        <div class="export-path-row mono">
-          <span class="muted">Target:</span>
-          <span id="export-path-preview">~/.config/nvim/colors/teal-dusk.lua</span>
-        </div>
-        <div id="export-guard-banner" class="guard-banner" hidden></div>
-      </div>
-
-      <div class="export-actions">
-        <button id="btn-export-save" class="primary-btn">Save to Neovim colors/</button>
-        <button id="btn-export-unique" class="tool-btn" hidden>Save with unique name</button>
-        <button id="btn-export-force" class="warn-btn" hidden>Confirm overwrite</button>
-        <button id="btn-export-download" class="tool-btn">Download .lua</button>
-        <button id="btn-export-copy" class="tool-btn">Copy Lua</button>
-      </div>
-
-      <pre id="export-lua-preview" class="lua-snippet mono"></pre>
-    </div>
-  </div>
-
-  <!-- Modal: Seed Jump -->
-  <div id="modal-seed" class="modal-backdrop" hidden>
-    <div class="modal-sheet modal-compact" role="dialog" aria-modal="true" aria-labelledby="seed-title">
-      <div class="modal-head">
-        <h2 id="seed-title">Jump to Reproducible Seed</h2>
-        <button class="icon-btn modal-close" data-close="modal-seed" aria-label="Close">✕</button>
-      </div>
-      <div class="export-form">
-        <label class="field-label">
-          <span>Hex or numeric seed</span>
-          <input id="seed-input" class="text-input mono" type="text" placeholder="e.g. 4f9a2c01 or 42" />
-        </label>
-      </div>
-      <div class="export-actions">
-        <button id="btn-seed-apply" class="primary-btn">Apply Seed</button>
+  <main class="panel nvim" id="panel-nvim" aria-labelledby="t5">
+    <h2 id="t5" data-tip="A real Neovim with your theme. Your files are safe."><b>5</b> Neovim</h2>
+    <div id="screen" class="screen">
+      <canvas id="grid" aria-hidden="true"></canvas>
+      <textarea id="keys" aria-label="Neovim. Press Shift and Escape to leave." autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+      <div id="notice" class="notice" hidden>
+        <p id="notice-text"></p>
+        <button id="notice-action" class="action" type="button"></button>
       </div>
     </div>
-  </div>
+  </main>
 
-  <!-- Modal: Keyboard Shortcuts -->
-  <div id="modal-help" class="modal-backdrop" hidden>
-    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title">
-      <div class="modal-head">
-        <h2 id="help-title">Studio Keyboard Reference</h2>
-        <button class="icon-btn modal-close" data-close="modal-help" aria-label="Close">✕</button>
-      </div>
-      <div class="help-grid mono">
-        <div><kbd>Space</kbd> Roll contrast-scored theme</div>
-        <div><kbd>v</kbd> Open 4-up Variations Gallery</div>
-        <div><kbd>j</kbd> / <kbd>k</kbd> Select next / previous pigment</div>
-        <div><kbd>l</kbd> / <kbd>L</kbd> Lock pigment / unlock all</div>
-        <div><kbd>m</kbd> Cycle harmony strategy</div>
-        <div><kbd>t</kbd> Flip Dark / Light polarity</div>
-        <div><kbd>a</kbd> Auto-snap selected pigment APCA Lc</div>
-        <div><kbd>p</kbd> Toggle floating LSP Hover &amp; Pmenu</div>
-        <div><kbd>1</kbd>–<kbd>5</kbd> Switch editor preview tabs</div>
-        <div><kbd>u</kbd> / <kbd>Ctrl+r</kbd> Undo / Redo history</div>
-        <div><kbd>e</kbd> Export standalone Neovim Lua</div>
-        <div><kbd>y</kbd> Copy selected pigment hex</div>
-      </div>
-    </div>
-  </div>
+  <footer class="bar" id="keybar"></footer>
 
-  <!-- Toast Notification -->
-  <div id="toast" class="toast mono" role="status" aria-live="polite"></div>
+  <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden />
+
+  <dialog id="save-dialog" class="panel" aria-labelledby="t6">
+    <h2 id="t6">Save theme</h2>
+    <form id="save-form">
+      <label data-tip="The name to use in Neovim.">Name <input id="name" type="text" spellcheck="false" autocomplete="off" /></label>
+      <p id="save-result" role="status"></p>
+      <div class="actions">
+        <button type="submit" class="action strong" id="save-main" data-tip="Adds the theme to your Neovim.">Save to Neovim</button>
+        <button type="button" class="action" id="save-copy" data-tip="Keeps both themes." hidden></button>
+        <button type="button" class="action" id="save-replace" data-tip="Erases the existing theme for good." hidden>Replace it</button>
+        <button type="button" class="action" id="download" data-tip="Saves the theme file.">Download</button>
+        <button type="button" class="action" data-close>Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="help-dialog" class="panel" aria-labelledby="t7">
+    <h2 id="t7">Keys</h2>
+    <dl id="help"></dl>
+    <div class="actions"><button type="button" class="action" data-close>Close</button></div>
+  </dialog>
+
+  <div id="tip" class="tip" popover="manual" role="tooltip"></div>
 
   <script type="module" src="/app.js"></script>
 </body>
