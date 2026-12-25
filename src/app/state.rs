@@ -430,7 +430,7 @@ impl AppState {
             strategy: self.cfg.strategy,
             palette: self.palette.clone(),
             theme: self.theme.clone(),
-            score: self.score.clone(),
+            score: self.score,
         }
     }
 
