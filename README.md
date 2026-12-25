@@ -1,133 +1,111 @@
 # tempera
 
-A keyboard-first Neovim colorscheme design studio written in Rust, grounded in perceptual color science (**OKLCH**, **Oklab**, and **APCA**).
+tempera makes Neovim colorschemes, in your terminal or your browser. Generate a palette, adjust it while you see it on real code, and export one Lua file that needs no plugin.
 
-![A tempera theme in the Neovim preview](site/src/preview.png)
-
-`tempera` treats a palette and a complete Neovim colorscheme as distinct layers: you sculpt 10 semantic pigments—either procedurally or distilled from an image's atmosphere—while the studio itself wears the live theme and previews real syntax, Tree-sitter captures, LSP diagnostics, diffs, floating hover windows, and terminal ANSI colors. When you like what you see, export a standalone `.lua` colorscheme with zero runtime dependencies.
+![The web studio: palettes and color controls on the left, Rust code in a live Neovim on the right](assets/web-studio.png)
 
 ## Features
 
-- **Perceptual Color Engine (OKLCH + Oklab + APCA)**
-  - Hue-preserving sRGB gamut mapping via chroma binary search (no muddy or hue-shifted RGB clipping).
-  - APCA W3 (`0.0.98G-4g`) lightness solver guarantees legible body text, distinct syntax accents, and recessed-yet-readable comments across both dark and light polarities.
-  - Candidate scoring evaluates 12 deterministic candidates per seed for contrast compliance, pairwise Oklab distinctness ($\Delta E_{\text{OK}}$), and chroma cohesion.
-- **Two Creative Workflows**
-  - **Procedural Harmonies**: `analogous`, `split-comp`, `triadic`, `warm-cool`, `mono-accent`, and `tetradic` — seeded and reproducible.
-  - **Image-to-Mood Extraction**: Uses `okolors` (Oklab k-means quantization) to distill an image's neutral atmosphere and distinct chromatic anchors into a contrast-verified editor theme—not literal dominant-pixel RGB assignment.
-- **Lock, Mutate & Explore**
-  - Lock any pigment (`l`) and roll (`Space`) to rebuild the harmony *around* your favorite colors.
-  - Direct OKLCH manipulation (`↑/↓` Lightness, `[/]` Chroma, `←/→` Hue) with live truecolor spectrum ribbons and instant `a` APCA contrast auto-snap.
-  - 4-up **Variations Gallery** (`v`) where each candidate card renders in its own live palette.
-  - Polarity flip (`t`) translating your palette cleanly between Dark and Light modes while preserving hue identity.
-  - Full Undo/Redo history (`u` / `Ctrl+r`).
-- **Single Source of Truth for Preview & Export**
-  - Both the internal TUI code preview (`Rust`, `Lua`, `TypeScript/JSX`, `Diff & Surfaces`, plus toggleable LSP Hover/Pmenu float) and the exported Lua file compile from the same `ResolvedTheme` highlight table (Editor UI, Classic Syntax, Tree-sitter `@*`, LSP `@lsp.*`, Diagnostics, Diff/GitSigns, common plugins, and ANSI 0–15).
-  - Safe export never silently overwrites existing files.
-  - Optional live Neovim preview sync (`n` or `--nvim /path/to/nvim.sock`).
+- Generate dark or light themes from six color harmonies, or from a picture.
+- Lock the colors you like, then roll again: the rest of the palette is rebuilt around them.
+- Keep text readable: new themes are solved for [APCA](https://github.com/Myndex/SAPC-APCA) contrast targets, and the studio shows the contrast of the color you are editing.
+- Export the editor UI, syntax, Tree-sitter, LSP, diagnostics, diffs, 16 terminal colors, and common plugins such as Telescope, which-key and render-markdown.
+- Get the same theme again from its seed, or script it with `tempera export`.
 
-## Quick Start
+## Install
 
-```bash
-# Terminal TUI studio
-cargo run --release
+You need Git and [Rust](https://rustup.rs) 1.90 or later. The web studio also needs `nvim` on your `PATH` for its preview. There is no prebuilt binary yet, so build it:
 
-# Web studio with a real Neovim preview
-cargo run --release -- web --open
+```sh
+git clone https://github.com/jonathan-is-working/tempera.git
+cd tempera
+cargo install --locked --path .
 ```
 
-The public website lives in [`site/`](site/README.md). `tempera web` is the local version, for your own machine.
+This puts `tempera` in `~/.cargo/bin`. Check it:
 
-### Web studio
-
-The web studio looks and works like a terminal program: framed panels for palettes, the whole theme, the ten colors and the selected color, all usable with the keyboard or the mouse. Press `?` for the keys, or hover over anything to see what it does. Seeds stay in the terminal studio.
-
-The preview is a real `nvim --embed` running the exported colorscheme on a small demo project in a temporary folder. It uses its own settings and never loads or changes your Neovim configuration.
-
-- It needs `nvim` on your `PATH`. Without it, you can still build and save a theme.
-- Neovim can run shell commands, so the preview only works on a loopback address and each request needs a per-run token. With `--host 0.0.0.0` it is turned off.
-- Browsers reserve `Ctrl+W`, `Ctrl+N` and `Ctrl+T`. Use `Space w` for window commands, and `Shift+Esc` to leave the editor.
-
-### CLI Options
-
-```bash
-# Launch the browser studio on a custom port or with an initial seed/image
-tempera web --port 4173 --open
-tempera --seed 4f9a2c01 web
-tempera --image ~/Pictures/atmosphere.jpg web
-
-# Start TUI studio with a reproducible seed or harmony
-tempera --seed 4f9a2c01 --harmony analogous
-
-# Extract mood directly from an image
-tempera --image ~/Pictures/atmosphere.jpg
-
-# Live-sync changes into a running Neovim instance (works in both TUI and Web Studio!)
-nvim --listen /tmp/nvim.sock
-tempera --nvim /tmp/nvim.sock
-tempera --nvim /tmp/nvim.sock web
-
-# Headless non-interactive export
-tempera export --seed 4f9a2c01 --name ember-slate --out ~/.config/nvim/colors/ember-slate.lua
-tempera export --image photo.png --out -   # print Lua to stdout
+```sh
+tempera --version
 ```
-
-## Terminal studio keymap
-
-| Key | Action |
-| --- | --- |
-| `Space` | Roll a new contrast-scored theme (preserves locked pigments) |
-| `v` | Open 4-up Variations Gallery (`1`–`4` adopt, `Space` reroll) |
-| `j` / `k` | Select pigment on the bench |
-| `l` / `L` | Lock/unlock selected pigment / unlock all |
-| `↑` / `↓` | Adjust Lightness (`L`) of selected pigment |
-| `[` / `]` | Adjust Chroma (`C`) of selected pigment |
-| `←` / `→` | Rotate Hue (`H`) of selected pigment (`Shift` for ±15°) |
-| `a` | Auto-snap selected pigment to target APCA `Lc` contrast |
-| `g` | Jump to a seed or set exact `#rrggbb` on selected pigment |
-| `m` / `M` | Cycle harmony strategy |
-| `t` | Flip Dark / Light polarity |
-| `(` / `)` | Tune global Chroma |
-| `{` / `}` | Tune global Contrast |
-| `w` / `W` | Tune neutral Warmth (cool slate ↔ warm umber/parchment) |
-| `Tab` / `1`–`4` | Switch preview buffers (`palette.rs`, `studio.lua`, `canvas.tsx`, `inspect.diff`) |
-| `p` | Toggle floating LSP Hover + Pmenu overlay |
-| `i` / `X` | Load image for mood extraction / clear image mode |
-| `e` | Export standalone Neovim `.lua` colorscheme (with overwrite guard) |
-| `n` | Toggle live sync to running Neovim server |
-| `u` / `Ctrl+r` | Undo / Redo |
-| `y` | Yank selected pigment hex (OSC 52) |
-| `?` / `q` | Help / Quit |
-
-## Architecture
 
 ```text
-src/
-├── color/
-│   ├── oklch.rs         # sRGB <-> Oklab <-> OKLCH, chroma gamut mapping, Oklab mixing
-│   ├── contrast.rs      # APCA W3 (0.0.98G-4g), WCAG 2.1, APCA lightness solver
-│   ├── harmony.rs       # 6 harmony strategies, lock-aware mutation, candidate scoring
-│   ├── image_extract.rs # Oklab k-means mood extraction via okolors
-│   ├── naming.rs        # Deterministic pigment+surface theme naming
-│   └── rng.rs           # Reproducible SplitMix64 PRNG
-├── theme/
-│   ├── palette.rs       # 10 primary pigments + derived surfaces, diagnostics, diffs, ANSI 16
-│   └── semantic.rs      # Single-source-of-truth ResolvedTheme highlight compiler
-├── export/
-│   ├── lua.rs           # Standalone Lua generator + safe overwrite protection
-│   └── nvim_rpc.rs      # Optional live sync to running Neovim servers
-├── nvim_embed.rs        # Embedded Neovim process for the web preview
-├── web.rs               # Local HTTP server and JSON API
-├── app/
-│   ├── state.rs         # Studio state, history, variations, image discovery, export flow
-│   └── input.rs         # Keyboard-first Vim-inspired input dispatch
-└── ui/
-    ├── render.rs        # Self-theming studio chrome & layout
-    ├── bench.rs         # Swatch strip, live OKLCH spectrum ribbons, studio dials
-    ├── preview.rs       # Multi-language Neovim viewport, diffs, diagnostics & float popup
-    └── overlays.rs      # Variations gallery, image picker, export modal, seed/hex prompt, help
+tempera 0.1.0
 ```
+
+`cargo uninstall tempera` removes it. Themes you exported stay in your Neovim `colors` folder.
+
+## Make your first theme
+
+```sh
+tempera export --seed 4f9a2c01 --name ember-slate
+```
+
+This writes `~/.config/nvim/colors/ember-slate.lua` on Linux and prints the path. In Neovim, use it with:
+
+```vim
+:colorscheme ember-slate
+```
+
+An existing file is never replaced unless you add `--force`. To print the Lua instead of saving it, add `--out -`.
+
+## Design your own
+
+### In the browser
+
+```sh
+tempera web --open
+```
+
+The studio opens on `http://127.0.0.1:4173` and runs until you press `Ctrl+C`. Use the mouse or the keyboard; `?` lists the keys. The preview is a real Neovim on a small demo project. It does not load or change your configuration.
+
+If the port is taken, choose another one with `--port <PORT>`.
+
+### In the terminal
+
+```sh
+tempera
+```
+
+| Key | Action |
+| :--- | :--- |
+| `Space` | Roll a new theme, keeping locked colors |
+| `j` / `k` | Select a color |
+| `l` | Lock or unlock it |
+| `↑` `↓`, `[` `]`, `←` `→` | Change its lightness, intensity, hue |
+| `t` | Switch dark and light |
+| `i` | Start from a picture |
+| `u` / `Ctrl+r` | Undo, redo |
+| `e` | Export |
+| `?` / `q` | Help, quit |
+
+[All keys](docs/keys.md)
+
+### From a picture, or in a Neovim you already use
+
+```sh
+tempera --image <PICTURE> web
+```
+
+`<PICTURE>` is a PNG, JPEG, WebP, BMP or GIF file. Without `web`, the terminal studio opens instead.
+
+To recolor a running Neovim as you edit, start it with `nvim --listen /tmp/nvim.sock`, then run in another terminal:
+
+```sh
+tempera --nvim /tmp/nvim.sock
+```
+
+`tempera --help` and `tempera export --help` list every option.
+
+## Limits
+
+- Tested on Linux only.
+- The web preview runs only on a local address, because Neovim can run shell commands. With `--host 0.0.0.0` the studio works, but without the preview.
+- [`site/`](site/README.md) is a version that runs entirely in the browser, with links to share a theme. It is not online yet. Its preview imitates Neovim.
+
+## Contributing
+
+Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the checks to run and how the code is organized.
 
 ## License
 
-Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your choice. The icon font in `site/src/fonts` keeps its own [license](site/src/fonts/OFL.txt).
+[MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. The icon font in `site/src/fonts` keeps its own [license](site/src/fonts/OFL.txt).
